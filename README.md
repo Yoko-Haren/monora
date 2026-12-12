@@ -57,7 +57,7 @@ The studio images were generated for this project and converted to WebP. The orb
 
 ## Optional account sync
 
-Guest shopping works without a backend. The account panel is disabled by default. To enable it on the production HTTPS site, apply the migration in `supabase/migrations` to the dedicated Monora project, configure Google in Supabase Auth, allow the storefront origin as the return URL and set `VITE_MONORA_ACCOUNTS=true` at build time. The Google client secret belongs only in the provider settings. The browser uses a publishable key and the signed-in customer's session.
+Guest shopping works without a backend. Accounts default to enabled only on https://monoraaa.vercel.app. Build with `VITE_MONORA_ACCOUNTS=false` to disable them. To enable another HTTPS origin, configure its callback and redirect permissions first and build with `VITE_MONORA_ACCOUNTS=true`. The dedicated Supabase project uses the migration in `supabase/migrations`. The Google client secret belongs only in the provider settings. The browser uses a publishable key and the signed-in customer's session.
 
 The account bag, saved finishes and 20 recent demo receipts are separate from the guest browser data. Signing out returns to guest mode. Changes are saved automatically. Refresh from **Account** to pull updates from another device. A conflicting revision stops the write until the user chooses to reload the account copy.
 

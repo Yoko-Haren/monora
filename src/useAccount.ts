@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { login, logout, renew, resume, sync, SyncConflict, type Session } from './cloud'
 import { updateShopping, type Action, type Shopping } from './shopping'
 
-// Enable only after the provider, callback, and owner-only table are ready.
+// The production origin is registered with Google and Supabase. Keep previews off by default.
+const accountFlag = import.meta.env.VITE_MONORA_ACCOUNTS
 export const accountsEnabled =
-  import.meta.env.VITE_MONORA_ACCOUNTS === 'true' && location.protocol === 'https:'
+  location.protocol === 'https:' &&
+  (accountFlag === 'true' || (accountFlag === undefined && location.origin === 'https://monoraaa.vercel.app'))
 
 type Status = 'guest' | 'loading' | 'synced' | 'saving' | 'failed' | 'conflict' | 'unavailable'
 

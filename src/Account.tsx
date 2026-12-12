@@ -15,7 +15,8 @@ export function Account({ member }: { member: ReturnType<typeof useAccount> }) {
           </button>
           <p className="note">
             Google shares your basic profile and email with Monora through Supabase. This tab
-            stays signed in until you sign out or close it.
+            stays signed in until you sign out or close it.{' '}
+            <a href="/privacy.html" className="underline">Privacy policy</a>
           </p>
         </>
       ) : status === 'loading' ? (

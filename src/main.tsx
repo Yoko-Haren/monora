@@ -259,6 +259,7 @@ function App() {
       <footer className="shell flex items-center justify-between flex-wrap gap-5">
         <Logo />
         <span>Fictional concept store · Prices in USD</span>
+        {location.protocol === 'https:' && <a className="link" href="/privacy.html">Privacy</a>}
         <button className="link" onClick={() => open('story')}>
           Case study <Icon name="up" size={16} />
         </button>
