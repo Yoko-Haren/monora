@@ -7,7 +7,7 @@ This branch contains the interactive storefront preview. The original PHP site r
 ## Try the preview
 
 1. Choose a finish on Wave. Open **View in 3D** and drag the model or use the left and right arrow keys.
-2. Open **Products** to filter ten devices by category. Try searching for “wireless” or “Axis”.
+2. Open **Products** to combine category, search and price filters. Choose **Compare** for two or three devices, then open the comparison to review finishes, specifications and prices side by side.
 3. Add two different finishes of the same device to the bag. Reload to check the saved quantities and subtotal.
 4. Select the heart beside **Add to bag** to save a particular finish. Open **Saved items** in the header to revisit it.
 5. In the bag, choose **Try demo checkout**. Review the items, edit the bag or confirm to create a local receipt. Find previous receipts under **Demo orders** in the bag.
@@ -55,6 +55,14 @@ The orbital mark connects the wordmark to the engraving on Wave. A neutral inter
 
 The studio images were generated for this project and converted to WebP. The orbital logo and 3D geometry are built in code.
 
+## Optional account sync
+
+Guest shopping works without a backend. The account panel is disabled by default. To enable it on the production HTTPS site, apply the migration in `supabase/migrations` to the dedicated Monora project, configure Google in Supabase Auth, allow the storefront origin as the return URL and set `VITE_MONORA_ACCOUNTS=true` at build time. The Google client secret belongs only in the provider settings. The browser uses a publishable key and the signed-in customer's session.
+
+The account bag, saved finishes and 20 recent demo receipts are separate from the guest browser data. Signing out returns to guest mode. Changes are saved automatically. Refresh from **Account** to pull updates from another device. A conflicting revision stops the write until the user chooses to reload the account copy.
+
+Before release, verify login, logout, cross-device reads, and isolation between two separate accounts. The automated account tests simulate network responses and do not require live credentials.
+
 ## Roadmap
 
-Future milestones include Supabase authentication and catalog storage, account-based shopping history, a role-based admin dashboard and a recruiter demo. The local build can be tested independently of the Vercel preview.
+Future milestones include catalog storage, a role-based admin dashboard and a recruiter demo. The local build can be tested independently of the Vercel preview.

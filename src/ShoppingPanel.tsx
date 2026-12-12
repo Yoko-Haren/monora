@@ -42,12 +42,13 @@ function OrderDate({ order }: { order: DemoOrder }) {
 type Props = {
   panel: ShoppingPanelName
   shopping: Shopping
+  signedIn: boolean
   dispatch: Dispatch<Action>
   open: (panel: ShoppingPanelName | 'explorer') => void
   inspect: (item: Product, finish: number) => void
 }
 
-export function ShoppingPanel({ panel, shopping, dispatch, open, inspect }: Props) {
+export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signedIn }: Props) {
   const { saved, bag, orders } = shopping
   const isSaved = panel === 'saved'
   const items = lines(isSaved ? saved : bag)
@@ -59,7 +60,10 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect }: Prop
   if (panel === 'orders') {
     return (
       <div className="bag">
-        <p>Up to {historyLimit} recent demo orders are kept in this browser.</p>
+        <p>
+          Up to {historyLimit} recent demo orders are kept{' '}
+          {signedIn ? 'in your account' : 'in this browser'}.
+        </p>
         {!orders.length && <strong>No demo orders yet.</strong>}
         {orders.map((order, i) => {
           const rows = lines(order.bag)

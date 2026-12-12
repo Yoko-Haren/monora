@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react'
+import { login, logout, renew, resume, sync, SyncConflict, type Session } from './cloud'
+import { updateShopping, type Action, type Shopping } from './shopping'
+
+// Enable only after the provider, callback, and owner-only table are ready.
+export const accountsEnabled =
+  import.meta.env.VITE_MONORA_ACCOUNTS === 'true' && location.protocol === 'https:'
+
+type Status = 'guest' | 'loading' | 'synced' | 'saving' | 'failed' | 'conflict' | 'unavailable'
+
+export function useAccount(initial: () => Shopping) {
+  const [guest, setGuest] = useState(initial)
+  const [account, setAccount] = useState<Shopping | null>(null)
+  const [status, setStatus] = useState<Status>(accountsEnabled ? 'loading' : 'guest')
+  const session = useRef<Session | null>(null)
+  const revision = useRef(0)
+  const latest = useRef<Shopping | null>(null)
+  const busy = useRef(false)
+
+  async function load() {
+    if (busy.current) return
+    busy.current = true
+    setStatus('loading')
+    try {
+      const active = await resume()
+      if (!active) {
+        if (latest.current) throw new Error('Sign in again')
+        setStatus('guest')
+        return
+      }
+      session.current = active
+      const before = latest.current
+      const row = await sync(active)
+      if (before !== latest.current) throw new SyncConflict()
+      revision.current = row.revision
+      latest.current = row.shopping
+      setAccount(row.shopping)
+      setStatus('synced')
+    } catch {
+      setStatus(latest.current ? 'conflict' : 'unavailable')
+    } finally {
+      busy.current = false
+    }
+  }
+
+  useEffect(() => {
+    if (accountsEnabled) void load()
+  }, [])
+  useEffect(() => {
+    if (!['failed', 'conflict', 'saving'].includes(status)) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [status])
+
+  async function save() {
+    if (busy.current || !session.current || !latest.current) return
+    busy.current = true
+    setStatus('saving')
+    try {
+      session.current = await renew(session.current)
+      let submitted: Shopping
+      do {
+        submitted = latest.current
+        const row = await sync(session.current, {
+          revision: revision.current,
+          shopping: submitted,
+        })
+        revision.current = row.revision
+      } while (submitted !== latest.current)
+      setStatus('synced')
+    } catch (err) {
+      setStatus(err instanceof SyncConflict ? 'conflict' : 'failed')
+    } finally {
+      busy.current = false
+    }
+  }
+  function dispatch(action: Action) {
+    if (!latest.current) {
+      setGuest((s) => updateShopping(s, action))
+      return
+    }
+    latest.current = updateShopping(latest.current, action)
+    setAccount(latest.current)
+    if (status !== 'conflict') void save()
+  }
+  function signOut() {
+    if (busy.current) return
+    try {
+      logout(session.current)
+    } catch {
+      /* Session storage may be disabled. */
+    }
+    session.current = null
+    latest.current = null
+    setAccount(null)
+    setStatus('guest')
+  }
+  async function signIn() {
+    setStatus('loading')
+    try {
+      await login()
+    } catch {
+      setStatus('unavailable')
+    }
+  }
+  return {
+    guest,
+    shopping: account ?? guest,
+    dispatch,
+    status,
+    signIn,
+    signOut,
+    load,
+    save,
+    email: session.current?.user.email,
+  }
+}

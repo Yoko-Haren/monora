@@ -1,15 +1,18 @@
-import { useEffect, useReducer, useRef, useState, lazy, Suspense } from 'react'
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { products, finishes, lines, defaultFilters, usd, type Product } from './catalog'
 import { Icon, Logo } from './Icons'
 import { Explorer } from './Explorer'
 import { Art } from './Art'
 import { ShoppingPanel, type ShoppingPanelName } from './ShoppingPanel'
-import { restoreShopping, updateShopping } from './shopping'
+import { restoreShopping } from './shopping'
+import { accountsEnabled, useAccount } from './useAccount'
+import { Account } from './Account'
 import './style.css'
 
 const Viewer = lazy(() => import('./Viewer'))
 type Panel =
+  | 'account'
   | 'explorer'
   | 'search'
   | 'compare'
@@ -60,9 +63,8 @@ function App() {
   const [filters, setFilters] = useState(defaultFilters)
   const [selected, setSelected] = useState<Product[]>([])
   const [returnTo, setReturnTo] = useState<'explorer' | 'search' | 'compare' | null>(null)
-  const [shopping, dispatch] = useReducer(updateShopping, null, () =>
-    restoreShopping(read('shopping', null), read('bag', {}))
-  )
+  const member = useAccount(() => restoreShopping(read('shopping', null), read('bag', {})))
+  const { shopping, dispatch, guest, status } = member
   const { bag, saved } = shopping
   const [temporary, setTemporary] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
@@ -85,8 +87,8 @@ function App() {
   const cycle = (delta: number) =>
     setSlide((s) => (s + delta + featured.length) % featured.length)
   useEffect(() => {
-    setTemporary(!store('shopping', shopping))
-  }, [shopping])
+    setTemporary(!store('shopping', guest))
+  }, [guest])
   useEffect(() => {
     store('dark', dark)
     document.documentElement.classList.toggle('dark', dark)
@@ -107,6 +109,7 @@ function App() {
     {
       explorer: 'Explore products',
       compare: 'Compare devices',
+      account: 'Your account',
       search: 'Search',
       bag: 'Your bag',
       saved: 'Saved items',
@@ -126,7 +129,11 @@ function App() {
             Products <Icon name="down" size={14} />
           </button>
           <a href="#ecosystem">Ecosystem</a>
-          <button onClick={() => open('story')}>Our story</button>
+          {accountsEnabled ? (
+            <button onClick={() => open('account')}>Account</button>
+          ) : (
+            <button onClick={() => open('story')}>Our story</button>
+          )}
         </nav>
         <div className="tools flex items-center">
           <button
@@ -279,6 +286,30 @@ function App() {
               <Icon name="close" />
             </button>
           </div>
+          {panel === 'account' && <Account member={member} />}
+          {accountsEnabled &&
+            panel !== 'account' &&
+            (panel === 'saved' ||
+              panel === 'bag' ||
+              panel === 'orders' ||
+              panel === 'explorer' ||
+              panel === 'receipt' ||
+              status === 'conflict' ||
+              status === 'failed' ||
+              status === 'unavailable') && (
+              <button className="link mt-4" onClick={() => open('account')}>
+                {status === 'guest'
+                  ? 'Sign in to sync'
+                  : status === 'saving'
+                  ? 'Saving…'
+                  : status === 'loading'
+                  ? 'Loading account…'
+                  : status === 'synced'
+                  ? 'Your account'
+                  : 'Account needs attention'}{' '}
+                <Icon name="arrow" size={16} />
+              </button>
+            )}
           {(panel === 'explorer' || panel === 'search' || panel === 'compare') && (
             <>
               <Explorer
@@ -378,6 +409,7 @@ function App() {
             <ShoppingPanel
               panel={panel}
               shopping={shopping}
+              signedIn={guest !== shopping}
               dispatch={dispatch}
               open={open}
               inspect={(product, finish) => {
