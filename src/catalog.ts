@@ -135,6 +135,22 @@ export function search(query: string) {
   )
 }
 
+export const defaultFilters = { term: '', group: 'All', max: 0, sort: 'Featured' }
+export function filterProducts({ term, group, max, sort }: typeof defaultFilters) {
+  const results = search(term).filter(
+    (p) => (group === 'All' || p.group === group) && (!max || p.price <= max)
+  )
+  if (sort === 'low') results.sort((a, b) => a.price - b.price)
+  if (sort === 'high') results.sort((a, b) => b.price - a.price)
+  if (sort === 'name') results.sort((a, b) => a.name.localeCompare(b.name))
+  return results
+}
+
+export function toggleCompare(selected: Product[], item: Product) {
+  if (selected.includes(item)) return selected.filter((p) => p !== item)
+  return selected.length < 3 ? [...selected, item] : selected
+}
+
 export type Bag = Record<string, number>
 export function lines(bag: Bag) {
   return Object.entries(bag).flatMap(([id, qty]) => {

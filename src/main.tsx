@@ -1,15 +1,22 @@
 import { useEffect, useReducer, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { products, finishes, lines, search, usd, type Product } from './catalog'
+import { products, finishes, lines, defaultFilters, usd, type Product } from './catalog'
 import { Icon, Logo } from './Icons'
+import { Explorer } from './Explorer'
 import { Art } from './Art'
 import { ShoppingPanel, type ShoppingPanelName } from './ShoppingPanel'
 import { restoreShopping, updateShopping } from './shopping'
 import './style.css'
 
 const Viewer = lazy(() => import('./Viewer'))
-type Panel = 'explorer' | 'search' | 'details' | ShoppingPanelName | 'studio' | 'story'
-const groups = ['All', 'Mobile', 'Computing', 'Audio', 'Accessories']
+type Panel =
+  | 'explorer'
+  | 'search'
+  | 'compare'
+  | 'details'
+  | ShoppingPanelName
+  | 'studio'
+  | 'story'
 const featured = [products[0], products[1], products[2]]
 function read<T>(key: string, fallback: T): T {
   try {
@@ -50,8 +57,9 @@ function App() {
   const [colors, setColors] = useState<Record<string, number>>({})
   const [panel, setPanel] = useState<Panel | null>(null)
   const [current, setCurrent] = useState(products[0])
-  const [term, setTerm] = useState('')
-  const [group, setGroup] = useState('All')
+  const [filters, setFilters] = useState(defaultFilters)
+  const [selected, setSelected] = useState<Product[]>([])
+  const [returnTo, setReturnTo] = useState<'explorer' | 'search' | 'compare' | null>(null)
   const [shopping, dispatch] = useReducer(updateShopping, null, () =>
     restoreShopping(read('shopping', null), read('bag', {}))
   )
@@ -66,8 +74,12 @@ function App() {
   const id = current.name + '/' + finishes[color(current)].name
   const open = (p: Panel, item = hero) => {
     setCurrent(item)
-    setTerm('')
-    setGroup('All')
+    if (p === 'details')
+      setReturnTo(
+        panel === 'search' || panel === 'explorer' || panel === 'compare' ? panel : null
+      )
+    if ((p === 'explorer' || p === 'search') && panel !== 'compare' && panel !== 'details')
+      setFilters(defaultFilters)
     setPanel(p)
   }
   const cycle = (delta: number) =>
@@ -90,14 +102,11 @@ function App() {
     dialog.querySelector<HTMLElement>('input, [data-close]')?.focus({ preventScroll: true })
     if (panel === 'search') dialog.querySelector('input')?.focus()
   }, [panel])
-  const visible =
-    panel === 'search'
-      ? search(term)
-      : products.filter((p) => group === 'All' || p.group === group)
   const heading =
     panel &&
     {
       explorer: 'Explore products',
+      compare: 'Compare devices',
       search: 'Search',
       bag: 'Your bag',
       saved: 'Saved items',
@@ -251,7 +260,9 @@ function App() {
         ref={modal}
         aria-labelledby="heading"
         onCancel={() => setPanel(null)}
-        className={panel === 'explorer' || panel === 'search' ? 'full' : ''}
+        className={
+          panel === 'explorer' || panel === 'search' || panel === 'compare' ? 'full' : ''
+        }
         onClick={(e) => {
           if (e.target === modal.current) setPanel(null)
         }}
@@ -268,38 +279,18 @@ function App() {
               <Icon name="close" />
             </button>
           </div>
-          {(panel === 'explorer' || panel === 'search') && (
+          {(panel === 'explorer' || panel === 'search' || panel === 'compare') && (
             <>
-              {panel === 'search' ? (
-                <input
-                  type="search"
-                  aria-label="Product search"
-                  placeholder="Search by product or category"
-                  value={term}
-                  onChange={(e) => setTerm(e.target.value)}
-                />
-              ) : (
-                <div className="tabs flex flex-wrap gap-2">
-                  {groups.map((g) => (
-                    <button key={g} aria-pressed={g === group} onClick={() => setGroup(g)}>
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="results grid">
-                {visible.map((p) => (
-                  <button key={p.name} className="result" onClick={() => open('details', p)}>
-                    <Art item={p} finish={color(p)} />
-                    <div>
-                      <h3>{p.name}</h3>
-                      <p>{p.type}</p>
-                    </div>
-                    <span>{usd(p.price)}</span>
-                  </button>
-                ))}
-              </div>
-              {!visible.length && <p>No matching devices. Try “audio” or “Axis”.</p>}
+              <Explorer
+                filters={filters}
+                setFilters={setFilters}
+                selected={selected}
+                setSelected={setSelected}
+                compare={panel === 'compare'}
+                showCompare={(show) => open(show ? 'compare' : 'explorer')}
+                inspect={(p) => open('details', p)}
+                color={color}
+              />
               <div className="flex gap-6 mt-8">
                 <button className="link" onClick={() => open('story')}>
                   Our story <Icon name="up" size={16} />
@@ -351,8 +342,13 @@ function App() {
                 </button>
               </div>
               <div className="flex flex-wrap gap-x-5 justify-between mt-4">
-                <button className="link" onClick={() => open('explorer')}>
-                  Browse all products <Icon name="arrow" size={17} />
+                <button className="link" onClick={() => open(returnTo ?? 'explorer')}>
+                  {returnTo === 'compare'
+                    ? 'Back to comparison'
+                    : returnTo
+                    ? 'Back to results'
+                    : 'Browse all products'}{' '}
+                  <Icon name="arrow" size={17} />
                 </button>
                 <button className="link" onClick={() => open('saved')}>
                   {saved[id] ? 'View saved items' : 'Saved items'}

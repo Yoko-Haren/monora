@@ -1,6 +1,46 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { products, finishes, change, lines, search, usd } from '../src/catalog.ts'
+import {
+  products,
+  finishes,
+  change,
+  lines,
+  search,
+  usd,
+  filterProducts,
+  defaultFilters,
+  toggleCompare,
+} from '../src/catalog.ts'
+
+test('filtering combines text, category, price and sorting without reordering featured items', () => {
+  const names = products.map((p) => p.name)
+  assert.deepEqual(
+    filterProducts({ ...defaultFilters, term: 'wireless', group: 'Audio', max: 149 }).map(
+      (p) => p.name
+    ),
+    ['Pulse']
+  )
+  assert.deepEqual(
+    filterProducts({ ...defaultFilters, max: 100, sort: 'high' }).map((p) => p.price),
+    [79, 59, 39]
+  )
+  assert.equal(filterProducts({ ...defaultFilters, sort: 'low' })[0].name, 'Core')
+  assert.equal(filterProducts({ ...defaultFilters, sort: 'name' })[0].name, 'Axis')
+  assert.deepEqual(
+    products.map((p) => p.name),
+    names
+  )
+})
+
+test('comparison allows three distinct devices and supports removing and replacing a pick', () => {
+  const three = products.slice(0, 3)
+  assert.deepEqual(toggleCompare(three, products[3]), three)
+  assert.deepEqual(toggleCompare(toggleCompare(three, products[1]), products[3]), [
+    products[0],
+    products[2],
+    products[3],
+  ])
+})
 
 test('all products have unique artwork and a positive whole USD price', () => {
   assert.equal(products.length, 10)

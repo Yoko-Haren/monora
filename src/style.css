@@ -487,6 +487,192 @@ input {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.catalog-tools {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  margin-top: 26px;
+}
+.catalog-tools input,
+.catalog-tools select {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  background: var(--pale);
+  padding: 13px;
+  border-radius: 10px;
+  font-size: 15px;
+  margin: 0;
+}
+.full .tabs {
+  margin: 18px 0 8px;
+}
+.catalog-count,
+.compare-tray {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.catalog-count {
+  color: var(--quiet);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.catalog-item {
+  position: relative;
+}
+.catalog-item .result {
+  width: 100%;
+  height: 100%;
+  padding-right: 136px;
+}
+.compare-pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--edge);
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 30px;
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.compare-pick[aria-pressed='true'],
+.compare-pick:enabled:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.compare-tray {
+  position: sticky;
+  bottom: 10px;
+  z-index: 3;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  padding: 12px 14px;
+  margin-top: 18px;
+  box-shadow: 0 6px 25px #0002;
+}
+.compare-tray .link {
+  padding: 0 8px;
+  background: var(--pale);
+  border-radius: 9px;
+}
+.compare-tray .primary {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.compare-grid {
+  margin-top: 22px;
+  display: grid;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.compare-card {
+  position: relative;
+  background: var(--pale);
+  padding: clamp(12px, 2vw, 36px);
+  border-radius: 14px;
+  text-align: center;
+}
+.compare-card .round {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 32px;
+  height: 32px;
+}
+.compare-card .art {
+  width: min(90%, 235px);
+  margin: 30px auto 18px;
+}
+.compare-card p {
+  font-size: 14px;
+  color: var(--quiet);
+  margin: 6px 0;
+  min-height: 3em;
+}
+.compare-card li {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 15px;
+}
+.compare-card .primary {
+  margin-top: 15px;
+  width: 100%;
+  padding: 6px;
+  min-height: 44px;
+}
+.compare-finish {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.compare-finish i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+@media (max-width: 1160px) {
+  .catalog-item .result {
+    grid-template-columns: 60px 1fr auto;
+    gap: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .catalog-tools {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .catalog-tools input {
+    grid-column: span 2;
+  }
+  .catalog-tools select {
+    font-size: 14px;
+    padding: 12px 6px;
+  }
+  .catalog-item .result {
+    padding: 16px 12px 50px;
+  }
+  .compare-pick {
+    top: auto;
+    bottom: 7px;
+    transform: none;
+    right: 12px;
+    padding: 6px 10px;
+  }
+  .compare-grid {
+    gap: 8px;
+  }
+  .compare-card h3 {
+    font-size: 23px;
+  }
+  .compare-card li {
+    min-height: 62px;
+    font-size: 13px;
+    display: grid;
+    place-content: center;
+  }
+  .compare-card .primary,
+  .compare-tray .primary {
+    font-size: 14px;
+  }
+  .compare-tray {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px;
+    gap: 6px;
+  }
+  .compare-tray .primary {
+    width: 100%;
+  }
+}
 .result,
 .line {
   display: grid;
