@@ -115,6 +115,15 @@ nav a:hover,
 .tools .mobile {
   display: none;
 }
+.saved-tool i {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
 .hero {
   position: relative;
   isolation: isolate;
@@ -530,6 +539,105 @@ input {
   gap: 22px;
   margin-top: 26px;
 }
+.purchase {
+  display: grid;
+  grid-template-columns: 1fr 54px;
+  gap: 10px;
+}
+.save {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.save-detail {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  width: 54px;
+  height: 54px;
+}
+.save[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.save:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.empty-shopping {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  background: var(--pale);
+  border-radius: 12px;
+  padding: 36px 20px 22px;
+  gap: 12px;
+}
+.empty-shopping h3 {
+  font-size: 24px;
+}
+.shopping-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.block-add {
+  display: flex;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.notice {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--pale);
+}
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.notice p,
+.notice time,
+.summary-row small {
+  font-size: 14px;
+  color: var(--quiet);
+  display: block;
+  margin-top: 4px;
+}
+.summary-row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 15px;
+}
+.order {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 14px;
+}
+.order summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.order summary strong {
+  margin-left: auto;
+}
+.order[open] summary svg {
+  transform: rotate(180deg);
+}
+.order summary::-webkit-details-marker {
+  display: none;
+}
 .line {
   padding: 14px;
   gap: 14px;
@@ -615,6 +723,16 @@ article a {
   }
   .devices {
     gap: 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  nav {
+    position: static;
+    transform: none;
+    gap: 16px;
+  }
+  .tools {
+    gap: 0;
   }
 }
 @media (max-width: 760px) {
@@ -781,6 +899,43 @@ article a {
   }
   .full .surface {
     padding-block: 26px;
+  }
+}
+@media (max-width: 410px) {
+  .bar .logo {
+    font-size: 22px;
+    gap: 3px;
+  }
+  .bar .logo svg {
+    width: 27px;
+  }
+  .tools button {
+    width: 36px;
+  }
+  .line {
+    grid-template-columns: 48px 1fr auto;
+    gap: 8px;
+    padding: 10px;
+  }
+  .summary-row {
+    grid-template-columns: 40px 1fr auto;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .bag .primary,
+  .purchase .primary {
+    gap: 8px;
+    padding-inline: 10px;
+    font-size: 15px;
+  }
+  .surface {
+    padding: 16px;
+  }
+  dialog h2 {
+    font-size: 32px;
+  }
+  .shopping-links .link {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

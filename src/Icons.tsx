@@ -9,6 +9,8 @@ const paths = {
   close: 'M5 5l14 14M19 5 5 19',
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
+  check: 'M4 12l5 5L20 6',
+  receipt: 'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3Zm4 6h6m-6 4h4',
   cube: 'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12m9-5-9 5-9-5',
   down: 'm6 9 6 6 6-6',
   heart: 'M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z',

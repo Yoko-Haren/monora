@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useEffect, useReducer, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { products, finishes, change, lines, search, usd, type Product, type Bag } from './catalog'
+import { products, finishes, lines, search, usd, type Product } from './catalog'
 import { Icon, Logo } from './Icons'
+import { Art } from './Art'
+import { ShoppingPanel, type ShoppingPanelName } from './ShoppingPanel'
+import { restoreShopping, updateShopping } from './shopping'
 import './style.css'
 
 const Viewer = lazy(() => import('./Viewer'))
-type Panel = 'explorer' | 'search' | 'details' | 'bag' | 'studio' | 'story'
+type Panel = 'explorer' | 'search' | 'details' | ShoppingPanelName | 'studio' | 'story'
 const groups = ['All', 'Mobile', 'Computing', 'Audio', 'Accessories']
 const featured = [products[0], products[1], products[2]]
 function read<T>(key: string, fallback: T): T {
@@ -18,23 +21,10 @@ function read<T>(key: string, fallback: T): T {
 function store(key: string, value: unknown) {
   try {
     localStorage.setItem('monora:' + key, JSON.stringify(value))
+    return true
   } catch {
-    /* Storage is optional. */
+    return false
   }
-}
-function Art({ item, finish = 0 }: { item: Product; finish?: number }) {
-  const n = item.slot
-  return (
-    <span
-      className={'art' + (n < 0 ? ' wave' : '')}
-      role="img"
-      aria-label={item.name + ' in ' + finishes[finish].name}
-      style={{
-        filter: finishes[finish].filter,
-        backgroundPosition: n < 0 ? 'center' : (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%',
-      }}
-    />
-  )
 }
 function Finish({ value, select }: { value: number; select: (f: number) => void }) {
   return (
@@ -62,9 +52,11 @@ function App() {
   const [current, setCurrent] = useState(products[0])
   const [term, setTerm] = useState('')
   const [group, setGroup] = useState('All')
-  const [bag, setBag] = useState<Bag>(() =>
-    Object.fromEntries(lines(read('bag', {})).map((l) => [l.id, l.qty]))
+  const [shopping, dispatch] = useReducer(updateShopping, null, () =>
+    restoreShopping(read('shopping', null), read('bag', {}))
   )
+  const { bag, saved } = shopping
+  const [temporary, setTemporary] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   const hero = featured[slide]
   const color = (p: Product) => colors[p.name] ?? 0
@@ -81,8 +73,8 @@ function App() {
   const cycle = (delta: number) =>
     setSlide((s) => (s + delta + featured.length) % featured.length)
   useEffect(() => {
-    store('bag', bag)
-  }, [bag])
+    setTemporary(!store('shopping', shopping))
+  }, [shopping])
   useEffect(() => {
     store('dark', dark)
     document.documentElement.classList.toggle('dark', dark)
@@ -108,6 +100,10 @@ function App() {
       explorer: 'Explore products',
       search: 'Search',
       bag: 'Your bag',
+      saved: 'Saved items',
+      review: 'Review order',
+      receipt: 'Demo receipt',
+      orders: 'Demo orders',
       studio: 'Wave in 3D',
       details: current.name,
       story: 'About Monora',
@@ -132,6 +128,14 @@ function App() {
           </button>
           <button aria-label="Search products" onClick={() => open('search')}>
             <Icon name="search" />
+          </button>
+          <button
+            className="saved-tool"
+            aria-label={'Saved items, ' + Object.keys(saved).length}
+            onClick={() => open('saved')}
+          >
+            <Icon name="heart" />
+            {!!Object.keys(saved).length && <i />}
           </button>
           <button aria-label={'Shopping bag, ' + count + ' items'} onClick={() => open('bag')}>
             <Icon name="bag" />
@@ -324,20 +328,36 @@ function App() {
                 ))}
               </div>
               <Finish value={color(current)} select={(i) => pick(current, i)} />
-              <button
-                className="primary w-full"
-                disabled={bag[id] >= 99}
-                onClick={() => {
-                  setBag(change(bag, id, 1))
-                  open('bag', current)
-                }}
-              >
-                {bag[id] >= 99 ? 'Bag limit reached' : 'Add to bag'} · {usd(current.price)}{' '}
-                <Icon name="plus" />
-              </button>
-              <button className="link mt-5" onClick={() => open('explorer')}>
-                Browse all products <Icon name="arrow" size={17} />
-              </button>
+              <div className="purchase">
+                <button
+                  className="primary w-full"
+                  disabled={bag[id] >= 99}
+                  onClick={() => {
+                    dispatch({ type: 'quantity', id, delta: 1 })
+                    open('bag', current)
+                  }}
+                >
+                  {bag[id] >= 99 ? 'Bag limit reached' : 'Add to bag'} · {usd(current.price)}{' '}
+                  <Icon name="plus" />
+                </button>
+                <button
+                  className="save save-detail"
+                  aria-label={'Save ' + id}
+                  aria-pressed={!!saved[id]}
+                  title={saved[id] ? 'Remove from saved items' : 'Save this finish'}
+                  onClick={() => dispatch({ type: 'toggle', id })}
+                >
+                  <Icon name="heart" />
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-x-5 justify-between mt-4">
+                <button className="link" onClick={() => open('explorer')}>
+                  Browse all products <Icon name="arrow" size={17} />
+                </button>
+                <button className="link" onClick={() => open('saved')}>
+                  {saved[id] ? 'View saved items' : 'Saved items'}
+                </button>
+              </div>
             </div>
           )}
           {panel === 'studio' && (
@@ -354,47 +374,26 @@ function App() {
               </button>
             </>
           )}
-          {panel === 'bag' && (
-            <div className="bag">
-              {!count && <p>Your bag is empty.</p>}
-              {items.map((l) => (
-                <div className="line" key={l.id}>
-                  <Art item={l.product} finish={l.index} />
-                  <div>
-                    <strong>{l.product.name}</strong> · {finishes[l.index].name}
-                    <div className="quantity flex gap-3 items-center">
-                      <button
-                        aria-label={'Decrease ' + l.id}
-                        onClick={() => setBag(change(bag, l.id, -1))}
-                      >
-                        <Icon name="minus" size={16} />
-                      </button>
-                      {l.qty}
-                      <button
-                        aria-label={'Increase ' + l.id}
-                        disabled={l.qty >= 99}
-                        onClick={() => setBag(change(bag, l.id, 1))}
-                      >
-                        <Icon name="plus" size={16} />
-                      </button>
-                    </div>
-                  </div>
-                  <strong>{usd(l.total)}</strong>
-                </div>
-              ))}
-              {count > 0 && (
-                <>
-                  <div className="flex justify-between text-xl">
-                    <strong>Subtotal</strong>
-                    {usd(items.reduce((n, l) => n + l.total, 0))}
-                  </div>
-                  <p>Preview only. Your bag is saved on this device. Checkout is unavailable.</p>
-                </>
-              )}
-              <button className="primary" onClick={() => open('explorer')}>
-                Browse products <Icon name="arrow" />
-              </button>
-            </div>
+          {(panel === 'bag' ||
+            panel === 'saved' ||
+            panel === 'review' ||
+            panel === 'receipt' ||
+            panel === 'orders') && (
+            <ShoppingPanel
+              panel={panel}
+              shopping={shopping}
+              dispatch={dispatch}
+              open={open}
+              inspect={(product, finish) => {
+                pick(product, finish)
+                open('details', product)
+              }}
+            />
+          )}
+          {temporary && panel !== 'story' && (
+            <p className="note mt-4" role="status">
+              Storage is unavailable. Changes last only until you reload.
+            </p>
           )}
           {panel === 'story' && (
             <article>

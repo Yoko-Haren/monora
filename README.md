@@ -2,14 +2,16 @@
 
 **One orbit. Many instruments.** A fictional consumer technology store by [Yoko-Haren](https://github.com/Yoko-Haren).
 
-This branch contains the first interactive storefront preview. The original PHP site remains in the history of the project. All products, prices in USD and technical specifications are illustrative. This build takes no payments and creates no orders.
+This branch contains the interactive storefront preview. The original PHP site remains in the history of the project. All products, prices in USD and technical specifications are illustrative. Checkout is a simulation. It collects no customer or payment details and sends no orders to a server.
 
 ## Try the preview
 
 1. Choose a finish on Wave. Open **View in 3D** and drag the model or use the left and right arrow keys.
 2. Open **Products** to filter ten devices by category. Try searching for “wireless” or “Axis”.
 3. Add two different finishes of the same device to the bag. Reload to check the saved quantities and subtotal.
-4. Toggle the theme, or enable reduced motion in the operating system.
+4. Select the heart beside **Add to bag** to save a particular finish. Open **Saved items** in the header to revisit it.
+5. In the bag, choose **Try demo checkout**. Review the items, edit the bag or confirm to create a local receipt. Find previous receipts under **Demo orders** in the bag.
+6. Toggle the theme, or enable reduced motion in the operating system.
 
 ## Local development
 
@@ -20,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` for the catalog and bag tests. Run `npm run build` to type-check the project and generate the production files in `dist/`. Run `npm run preview` to serve that build.
+Run `npm test` for catalog, bag, saved item and demo order tests. Run `npm run build` to type-check the project and generate the production files in `dist/`. Run `npm run preview` to serve that build.
 
 ## Architecture
 
@@ -36,6 +38,12 @@ flowchart TD
   H --> I[Browser storage]
   B --> J[Theme preference]
   J --> I
+  G --> K[Saved finishes]
+  K --> H
+  K --> I
+  H --> L[Review and confirm]
+  L --> M[Demo receipts]
+  M --> I
 ```
 
 The orbital mark connects the wordmark to the engraving on Wave. A neutral interface lets the selected finish supply the color. Each variant shares a base image so the browser can show color changes without waiting for another download. The finishes are illustrative tints. The interactive model is a simplified, separately constructed 3D study.
@@ -43,10 +51,10 @@ The orbital mark connects the wordmark to the engraving on Wave. A neutral inter
 - **React and TypeScript** manage the current view, finish selection and quantities.
 - **Vite and Tailwind CSS** provide the build pipeline and responsive layout.
 - **Three.js** loads when the viewer opens. It renders only when a control or the viewport changes. Browsers without WebGL get the studio render.
-- **Browser storage** keeps only theme and bag data. Saved product IDs and quantities are validated against the catalog before calculating the subtotal.
+- **Browser storage** keeps the theme, bag, saved finishes and up to 20 recent demo receipts on the same browser and origin. The first visit imports the previous bag. Confirmation updates the bag and history in one storage entry and keeps saved items. Product IDs and quantities are validated on reload. Totals use the current fictional catalog prices, including on past receipts. Storage failures leave the shopping features available in memory until reload.
 
 The studio images were generated for this project and converted to WebP. The orbital logo and 3D geometry are built in code.
 
 ## Roadmap
 
-After design review, the next milestones cover Supabase authentication and catalog storage, saved shopping features, simulated orders, a role-based admin dashboard, and a recruiter demo. The planned deployment target is Vercel. The current shopping bag is local to the browser and all data is fictional.
+Future milestones include Supabase authentication and catalog storage, account-based shopping history, a role-based admin dashboard and a recruiter demo. The local build can be tested independently of the Vercel preview.
