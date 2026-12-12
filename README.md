@@ -1,0 +1,52 @@
+# Monora
+
+**One orbit. Many instruments.** A fictional consumer technology store by [Yoko-Haren](https://github.com/Yoko-Haren).
+
+This branch contains the first interactive storefront preview. The original PHP site remains in the history of the project. All products, prices in USD and technical specifications are illustrative. This build takes no payments and creates no orders.
+
+## Try the preview
+
+1. Choose a finish on Wave. Open **View in 3D** and drag the model or use the left and right arrow keys.
+2. Open **Products** to filter ten devices by category. Try searching for “wireless” or “Axis”.
+3. Add two different finishes of the same device to the bag. Reload to check the saved quantities and subtotal.
+4. Toggle the theme, or enable reduced motion in the operating system.
+
+## Local development
+
+Use Node.js 24 and npm. This milestone requires no API keys or database setup.
+
+```sh
+npm ci
+npm run dev
+```
+
+Run `npm test` for the catalog and bag tests. Run `npm run build` to type-check the project and generate the production files in `dist/`. Run `npm run preview` to serve that build.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A[Typed catalog] --> B[React storefront]
+  B --> C[Product explorer]
+  B --> D[Finish selection]
+  D --> E[WebP product renders]
+  D --> F[On-demand Three.js viewer]
+  C --> G[Product details]
+  G --> H[Bag by product and finish]
+  H --> I[Browser storage]
+  B --> J[Theme preference]
+  J --> I
+```
+
+The orbital mark connects the wordmark to the engraving on Wave. A neutral interface lets the selected finish supply the color. Each variant shares a base image so the browser can show color changes without waiting for another download. The finishes are illustrative tints. The interactive model is a simplified, separately constructed 3D study.
+
+- **React and TypeScript** manage the current view, finish selection and quantities.
+- **Vite and Tailwind CSS** provide the build pipeline and responsive layout.
+- **Three.js** loads when the viewer opens. It renders only when a control or the viewport changes. Browsers without WebGL get the studio render.
+- **Browser storage** keeps only theme and bag data. Saved product IDs and quantities are validated against the catalog before calculating the subtotal.
+
+The studio images were generated for this project and converted to WebP. The orbital logo and 3D geometry are built in code.
+
+## Roadmap
+
+After design review, the next milestones cover Supabase authentication and catalog storage, saved shopping features, simulated orders, a role-based admin dashboard, and a recruiter demo. The planned deployment target is Vercel. The current shopping bag is local to the browser and all data is fictional.
