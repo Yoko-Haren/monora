@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { login, logout, renew, resume, sync, SyncConflict, type Session } from './cloud'
+import { logout, renew, resume, sync, SyncConflict, type Session } from './cloud'
 import { updateShopping, type Action, type Shopping } from './shopping'
 
 // The production origin is registered with Google and Supabase. Keep previews off by default.
 const accountFlag = import.meta.env.VITE_MONORA_ACCOUNTS
 export const accountsEnabled =
   location.protocol === 'https:' &&
-  (accountFlag === 'true' || (accountFlag === undefined && location.origin === 'https://monoraaa.vercel.app'))
+  (accountFlag === 'true' ||
+    (accountFlag === undefined && location.origin === 'https://monoraaa.vercel.app'))
 
 type Status = 'guest' | 'loading' | 'synced' | 'saving' | 'failed' | 'conflict' | 'unavailable'
 
@@ -24,7 +25,18 @@ export function useAccount(initial: () => Shopping) {
     busy.current = true
     setStatus('loading')
     try {
-      const active = await resume()
+      const callback =
+        new URLSearchParams(location.search).has('code') ||
+        location.hash.includes('error=') ||
+        location.search.includes('error=')
+      const active = await resume().catch((err) => {
+        if (callback) location.replace('/login?interrupted')
+        throw err
+      })
+      if (callback && !active && !sessionStorage.getItem('monora:password-reset')) {
+        location.replace('/login?interrupted')
+        return
+      }
       if (!active) {
         if (latest.current) throw new Error('Sign in again')
         setStatus('guest')
@@ -79,6 +91,7 @@ export function useAccount(initial: () => Shopping) {
   }
   function dispatch(action: Action) {
     if (!latest.current) {
+      if (action.type !== 'toggle') return
       setGuest((s) => updateShopping(s, action))
       return
     }
@@ -98,20 +111,12 @@ export function useAccount(initial: () => Shopping) {
     setAccount(null)
     setStatus('guest')
   }
-  async function signIn() {
-    setStatus('loading')
-    try {
-      await login()
-    } catch {
-      setStatus('unavailable')
-    }
-  }
   return {
     guest,
     shopping: account ?? guest,
     dispatch,
     status,
-    signIn,
+    signedIn: account !== null,
     signOut,
     load,
     save,

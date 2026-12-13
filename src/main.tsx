@@ -8,7 +8,10 @@ import { ShoppingPanel, type ShoppingPanelName } from './ShoppingPanel'
 import { restoreShopping } from './shopping'
 import { accountsEnabled, useAccount } from './useAccount'
 import { Account } from './Account'
+import { AuthPage, authPage } from './AuthPage'
+import { pending, remember } from './intent'
 import './style.css'
+import './auth.css'
 
 const Viewer = lazy(() => import('./Viewer'))
 type Panel =
@@ -65,16 +68,57 @@ function App() {
   const [returnTo, setReturnTo] = useState<'explorer' | 'search' | 'compare' | null>(null)
   const member = useAccount(() => restoreShopping(read('shopping', null), read('bag', {})))
   const { shopping, dispatch, guest, status } = member
+  const signedIn = member.signedIn
   const { bag, saved } = shopping
+  function toLogin(kind?: 'bag' | 'add' | 'buy', itemId?: string) {
+    try {
+      remember(kind === 'bag' ? { kind } : kind && itemId ? { kind, id: itemId } : undefined)
+    } catch {}
+    location.assign(accountsEnabled ? '/login' : 'https://monoraaa.vercel.app/login')
+  }
+  function purchase(id: string, buy = false) {
+    if (!signedIn) {
+      toLogin(buy ? 'buy' : 'add', id)
+      return
+    }
+    if (status !== 'synced' && status !== 'saving') {
+      setPanel('account')
+      return
+    }
+    if (!(bag[id] >= 99)) dispatch({ type: 'quantity', id, delta: 1 })
+    setPanel(buy ? 'review' : 'bag')
+  }
+  useEffect(() => {
+    if (status !== 'synced') return
+    const intent = pending(true)
+    if (!intent) return
+    if (intent.kind === 'bag') setPanel('bag')
+    else purchase(intent.id, intent.kind === 'buy')
+  }, [status])
+  useEffect(() => {
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) location.reload()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
   const [temporary, setTemporary] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   const hero = featured[slide]
   const color = (p: Product) => colors[p.name] ?? 0
   const pick = (p: Product, i: number) => setColors((prev) => ({ ...prev, [p.name]: i }))
   const items = lines(bag)
-  const count = items.reduce((n, l) => n + l.qty, 0)
+  const count = signedIn ? items.reduce((n, l) => n + l.qty, 0) : 0
   const id = current.name + '/' + finishes[color(current)].name
   const open = (p: Panel, item = hero) => {
+    if (!signedIn && (p === 'bag' || p === 'review' || p === 'orders' || p === 'receipt')) {
+      toLogin('bag')
+      return
+    }
+    if (!signedIn && p === 'account' && status === 'guest') {
+      toLogin()
+      return
+    }
     setCurrent(item)
     if (p === 'details')
       setReturnTo(
@@ -114,8 +158,8 @@ function App() {
       bag: 'Your bag',
       saved: 'Saved items',
       review: 'Review order',
-      receipt: 'Demo receipt',
-      orders: 'Demo orders',
+      receipt: 'Order summary',
+      orders: 'Order history',
       studio: 'Wave in 3D',
       details: current.name,
       story: 'About Monora',
@@ -129,10 +173,15 @@ function App() {
             Products <Icon name="down" size={14} />
           </button>
           <a href="#ecosystem">Ecosystem</a>
-          {accountsEnabled ? (
+          {signedIn ? (
             <button onClick={() => open('account')}>Account</button>
           ) : (
-            <button onClick={() => open('story')}>Our story</button>
+            <>
+              <a href="/login">Log in</a>
+              <a href="/signup" className="signup-link">
+                Sign up
+              </a>
+            </>
           )}
         </nav>
         <div className="tools flex items-center">
@@ -162,6 +211,18 @@ function App() {
           </button>
         </div>
       </header>
+      <div className="mobile-access shell">
+        {signedIn ? (
+          <button onClick={() => open('account')}>Your account</button>
+        ) : (
+          <>
+            <a href="/login">Log in</a>
+            <a href="/signup" className="signup-link">
+              Sign up
+            </a>
+          </>
+        )}
+      </div>
       <main>
         <section
           className="hero shell"
@@ -259,7 +320,11 @@ function App() {
       <footer className="shell flex items-center justify-between flex-wrap gap-5">
         <Logo />
         <span>Fictional concept store · Prices in USD</span>
-        {location.protocol === 'https:' && <a className="link" href="/privacy.html">Privacy</a>}
+        {location.protocol === 'https:' && (
+          <a className="link" href="/privacy.html">
+            Privacy
+          </a>
+        )}
         <button className="link" onClick={() => open('story')}>
           Case study <Icon name="up" size={16} />
         </button>
@@ -300,7 +365,7 @@ function App() {
               status === 'unavailable') && (
               <button className="link mt-4" onClick={() => open('account')}>
                 {status === 'guest'
-                  ? 'Sign in to sync'
+                  ? 'Log in or sign up'
                   : status === 'saving'
                   ? 'Saving…'
                   : status === 'loading'
@@ -354,14 +419,11 @@ function App() {
               <div className="purchase">
                 <button
                   className="primary w-full"
-                  disabled={bag[id] >= 99}
-                  onClick={() => {
-                    dispatch({ type: 'quantity', id, delta: 1 })
-                    open('bag', current)
-                  }}
+                  disabled={status === 'loading' || (signedIn && bag[id] >= 99)}
+                  onClick={() => purchase(id)}
                 >
-                  {bag[id] >= 99 ? 'Bag limit reached' : 'Add to bag'} · {usd(current.price)}{' '}
-                  <Icon name="plus" />
+                  {signedIn && bag[id] >= 99 ? 'Bag limit reached' : 'Add to bag'} ·{' '}
+                  {usd(current.price)} <Icon name="plus" />
                 </button>
                 <button
                   className="save save-detail"
@@ -373,6 +435,13 @@ function App() {
                   <Icon name="heart" />
                 </button>
               </div>
+              <button
+                className="buy-now"
+                disabled={status === 'loading' || (signedIn && bag[id] >= 99)}
+                onClick={() => purchase(id, true)}
+              >
+                Buy now <Icon name="arrow" size={17} />
+              </button>
               <div className="flex flex-wrap gap-x-5 justify-between mt-4">
                 <button className="link" onClick={() => open(returnTo ?? 'explorer')}>
                   {returnTo === 'compare'
@@ -410,7 +479,9 @@ function App() {
             <ShoppingPanel
               panel={panel}
               shopping={shopping}
-              signedIn={guest !== shopping}
+              signedIn={signedIn}
+              purchase={purchase}
+              canConfirm={status === 'synced'}
               dispatch={dispatch}
               open={open}
               inspect={(product, finish) => {
@@ -459,4 +530,4 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(authPage ? <AuthPage /> : <App />)

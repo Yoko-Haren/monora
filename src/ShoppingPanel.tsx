@@ -23,7 +23,7 @@ function Summary({ items }: { items: Line[] }) {
         </div>
       ))}
       <div className="flex justify-between pt-4">
-        <strong>Demo total</strong>
+        <strong>Total</strong>
         <strong>{usd(items.reduce((n, l) => n + l.total, 0))}</strong>
       </div>
     </div>
@@ -43,12 +43,23 @@ type Props = {
   panel: ShoppingPanelName
   shopping: Shopping
   signedIn: boolean
+  purchase: (id: string) => void
+  canConfirm: boolean
   dispatch: Dispatch<Action>
   open: (panel: ShoppingPanelName | 'explorer') => void
   inspect: (item: Product, finish: number) => void
 }
 
-export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signedIn }: Props) {
+export function ShoppingPanel({
+  panel,
+  shopping,
+  dispatch,
+  open,
+  inspect,
+  signedIn,
+  purchase,
+  canConfirm,
+}: Props) {
   const { saved, bag, orders } = shopping
   const isSaved = panel === 'saved'
   const items = lines(isSaved ? saved : bag)
@@ -60,11 +71,8 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
   if (panel === 'orders') {
     return (
       <div className="bag">
-        <p>
-          Up to {historyLimit} recent demo orders are kept{' '}
-          {signedIn ? 'in your account' : 'in this browser'}.
-        </p>
-        {!orders.length && <strong>No demo orders yet.</strong>}
+        <p>Your last {historyLimit} orders appear here.</p>
+        {!orders.length && <strong>No orders yet.</strong>}
         {orders.map((order, i) => {
           const rows = lines(order.bag)
           return (
@@ -90,7 +98,7 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
         <div className="notice">
           <Icon name="check" />
           <div>
-            <strong>Demo complete</strong>
+            <strong>Order saved</strong>
             <br />
             <OrderDate order={orders[0]} />
           </div>
@@ -98,7 +106,7 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
         <p>No payment was taken. Nothing will be shipped.</p>
         <Summary items={lines(orders[0].bag)} />
         <button className="primary" onClick={() => open('orders')}>
-          View demo orders
+          View order history
         </button>
         {browse}
       </div>
@@ -110,20 +118,23 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
         <div className="notice">
           <Icon name="receipt" />
           <div>
-            <strong>Simulated checkout</strong>
-            <p>No payment or delivery. Confirming saves a demo receipt and empties your bag.</p>
+            <strong>Order details</strong>
+            <p>
+              Confirming saves this order to your account and clears your bag. You won’t be
+              charged and no items will ship.
+            </p>
           </div>
         </div>
         <Summary items={items} />
         <button
           className="primary"
-          disabled={!items.length}
+          disabled={!items.length || !signedIn || !canConfirm}
           onClick={() => {
             dispatch({ type: 'confirm', placedAt: Date.now() })
             open('receipt')
           }}
         >
-          Confirm demo order <Icon name="check" size={18} />
+          Confirm order <Icon name="check" size={18} />
         </button>
         <button className="link" onClick={() => open('bag')}>
           Edit bag
@@ -151,13 +162,10 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
             {isSaved ? (
               <button
                 className="link block-add"
-                disabled={bag[l.id] >= 99}
-                onClick={() => {
-                  dispatch({ type: 'quantity', id: l.id, delta: 1 })
-                  open('bag')
-                }}
+                disabled={signedIn && bag[l.id] >= 99}
+                onClick={() => purchase(l.id)}
               >
-                {bag[l.id] >= 99 ? 'Bag limit reached' : 'Add to bag'}{' '}
+                {signedIn && bag[l.id] >= 99 ? 'Bag limit reached' : 'Add to bag'}{' '}
                 <Icon name="plus" size={15} />
               </button>
             ) : (
@@ -200,7 +208,7 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
             {usd(items.reduce((n, l) => n + l.total, 0))}
           </div>
           <button className="primary" onClick={() => open('review')}>
-            Try demo checkout <Icon name="arrow" />
+            Checkout <Icon name="arrow" />
           </button>
         </>
       )}
@@ -210,7 +218,7 @@ export function ShoppingPanel({ panel, shopping, dispatch, open, inspect, signed
           {isSaved ? 'Your bag' : 'Saved items (' + Object.keys(saved).length + ')'}
         </button>
         <button className="link" onClick={() => open('orders')}>
-          <Icon name="receipt" size={17} /> Demo orders
+          <Icon name="receipt" size={17} /> Order history
         </button>
       </div>
       {!!items.length && browse}

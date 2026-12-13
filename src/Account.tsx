@@ -1,23 +1,17 @@
 import type { useAccount } from './useAccount'
 
 export function Account({ member }: { member: ReturnType<typeof useAccount> }) {
-  const { status, signIn, signOut, email, load, save } = member
+  const { status, signOut, email, load, save } = member
   return (
     <div className="bag">
       {status === 'guest' ? (
         <>
-          <p>
-            Sign in to sync your bag, saved finishes and demo orders across devices. Guest items
-            stay separate on this device.
-          </p>
-          <button className="primary" onClick={signIn}>
-            Sign in with Google
-          </button>
-          <p className="note">
-            Google shares your basic profile and email with Monora through Supabase. This tab
-            stays signed in until you sign out or close it.{' '}
-            <a href="/privacy.html" className="underline">Privacy policy</a>
-          </p>
+          <a href="/login" className="primary">
+            Log in
+          </a>
+          <a href="/signup" className="link">
+            Sign up
+          </a>
         </>
       ) : status === 'loading' ? (
         <p role="status">Loading account…</p>
@@ -27,9 +21,11 @@ export function Account({ member }: { member: ReturnType<typeof useAccount> }) {
           {status === 'unavailable' && (
             <>
               <p>
-                Couldn’t open your account. Your guest bag is still available. Check your
-                connection and allow storage in this tab.
+                Couldn’t open your account. Check your connection and allow storage in this tab.
               </p>
+              <a className="link" href="/login">
+                Log in again
+              </a>
               <button className="primary" onClick={load}>
                 Retry
               </button>

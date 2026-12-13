@@ -32,9 +32,9 @@ export function Icon({ name, size = 21 }: { name: keyof typeof paths; size?: num
     </svg>
   )
 }
-export function Logo() {
+export function Logo({ href = '#home' }: { href?: string }) {
   return (
-    <a href="#home" className="logo inline-flex items-center" aria-label="Monora home">
+    <a href={href} className="logo inline-flex items-center" aria-label="Monora home">
       <svg
         aria-hidden="true"
         width="40"

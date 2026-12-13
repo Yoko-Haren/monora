@@ -1,5 +1,8 @@
 import { restoreShopping, type Shopping } from './shopping.ts'
 
+import { pending, remember } from './intent.ts'
+const emailKey = 'monora:email-verification'
+const recoveryKey = 'monora:password-reset'
 const endpoint = 'https://hkphbapcghwjrnleshgb.supabase.co'
 // Supabase publishable key. Database policies require a separate authenticated user token.
 const apikey = 'sb_publishable_nNTAIxaWGOVu8bRyOWunfg_N4T0khm1'
@@ -21,29 +24,62 @@ function encode(bytes: Uint8Array) {
     .replace(/=+$/, '')
 }
 
-export async function login() {
+async function challenge() {
   const verifier = encode(crypto.getRandomValues(new Uint8Array(48)))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  return {
+    verifier,
+    code_challenge: encode(new Uint8Array(digest)),
+    code_challenge_method: 's256',
+  }
+}
+
+export async function login() {
+  const { verifier, ...pkce } = await challenge()
   sessionStorage.setItem(verifierKey, verifier)
   const params = new URLSearchParams({
     provider: 'google',
     redirect_to: location.origin + '/',
-    code_challenge: encode(new Uint8Array(digest)),
-    code_challenge_method: 's256',
+    ...pkce,
   })
   location.assign(endpoint + '/auth/v1/authorize?' + params)
 }
 
-async function exchange(grant: string, body: Record<string, string>): Promise<Session> {
-  const res = await fetch(endpoint + '/auth/v1/token?grant_type=' + grant, {
-    method: 'POST',
-    headers: { apikey, 'Content-Type': 'application/json' },
+export class AuthError extends Error {}
+async function request(path: string, body: Record<string, string>, token?: string) {
+  const res = await fetch(endpoint + '/auth/v1/' + path, {
+    method: token ? 'PUT' : 'POST',
+    headers: {
+      apikey,
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
     cache: 'no-store',
   })
-  if (!res.ok) throw new Error('Session unavailable')
-  const { access_token, refresh_token, expires_in, user } = await res.json()
+  if (!res.ok) {
+    const { error_code } = await res.json().catch(() => ({}))
+    if (res.status === 429)
+      throw new AuthError('Too many attempts. Please wait a few minutes and try again.')
+    if (error_code === 'email_not_confirmed')
+      throw new AuthError('Confirm your email before logging in.')
+    if (error_code === 'invalid_credentials')
+      throw new AuthError('Check your email and password, or continue with Google.')
+    if (error_code === 'weak_password' || error_code === 'same_password')
+      throw new AuthError('Choose a stronger password you haven’t used here before.')
+    if (path === 'signup' || path === 'recover')
+      throw new AuthError('We couldn’t send the email. Try again later or continue with Google.')
+    throw new AuthError('We couldn’t complete that request. Please try again.')
+  }
+  return res.json()
+}
+
+async function exchange(grant: string, body: Record<string, string>): Promise<Session> {
+  const { access_token, refresh_token, expires_in, user } = await request(
+    'token?grant_type=' + grant,
+    body
+  )
   if (!access_token || !refresh_token || !user?.id || !Number.isFinite(expires_in))
     throw new Error('Invalid session')
   const session = {
@@ -56,15 +92,70 @@ async function exchange(grant: string, body: Record<string, string>): Promise<Se
   return session
 }
 
+export async function signInManually(email: string, password: string) {
+  await exchange('password', { email: email.trim(), password })
+  sessionStorage.removeItem(verifierKey)
+}
+
+// Email links can open a new tab. Share only the temporary verifier and the selected item.
+export async function sendEmail(email: string, password?: string) {
+  const kind = password === undefined ? 'recover' : 'signup'
+  const { verifier, ...pkce } = await challenge()
+  sessionStorage.removeItem(verifierKey)
+  const previous = localStorage.getItem(emailKey)
+  const data = JSON.stringify({ kind, verifier, at: Date.now(), intent: pending() })
+  localStorage.setItem(emailKey, data)
+  try {
+    await request(kind, {
+      email: email.trim(),
+      ...pkce,
+      ...(password === undefined ? {} : { password }),
+    })
+  } catch (err) {
+    if (localStorage.getItem(emailKey) === data) {
+      if (previous) localStorage.setItem(emailKey, previous)
+      else localStorage.removeItem(emailKey)
+    }
+    throw err
+  }
+}
+
+export async function resetPassword(password: string) {
+  const token = sessionStorage.getItem(recoveryKey)
+  if (!token)
+    throw new AuthError('Open the latest reset link in this browser, or request a new one.')
+  await request('user', { password }, token)
+  sessionStorage.removeItem(recoveryKey)
+  sessionStorage.removeItem(sessionKey)
+}
+
 export async function resume(): Promise<Session | null> {
   const url = new URL(location.href)
   const verifier = sessionStorage.getItem(verifierKey)
   const code = url.searchParams.get('code')
-  if (verifier && (code || url.searchParams.has('error') || url.hash.includes('error='))) {
+  if (
+    !verifier &&
+    code &&
+    (typeof localStorage === 'undefined' || !localStorage.getItem(emailKey))
+  )
+    return null
+  if (code || url.searchParams.has('error') || url.hash.includes('error=')) {
     sessionStorage.removeItem(verifierKey)
     history.replaceState(null, '', url.pathname)
     if (!code) throw new Error('Sign-in cancelled')
-    return exchange('pkce', { auth_code: code, code_verifier: verifier })
+    if (verifier) return exchange('pkce', { auth_code: code, code_verifier: verifier })
+    const email = JSON.parse(localStorage.getItem(emailKey) ?? 'null')
+    if (!email?.verifier || !(Date.now() - email.at < 3600000)) return null
+    const active = await exchange('pkce', { auth_code: code, code_verifier: email.verifier })
+    localStorage.removeItem(emailKey)
+    if (email.intent && Date.now() - email.at < 1800000) remember(email.intent)
+    if (email.kind === 'recover') {
+      sessionStorage.removeItem(sessionKey)
+      sessionStorage.setItem(recoveryKey, active.access_token)
+      location.replace('/reset-password')
+      return null
+    }
+    return active
   }
   const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null')
   if (!saved?.refresh_token) return null
@@ -78,6 +169,8 @@ export async function renew(session: Session): Promise<Session> {
 export function logout(session: Session | null) {
   sessionStorage.removeItem(sessionKey)
   sessionStorage.removeItem(verifierKey)
+  sessionStorage.removeItem(recoveryKey)
+  remember()
   if (session)
     void fetch(endpoint + '/auth/v1/logout?scope=local', {
       method: 'POST',
